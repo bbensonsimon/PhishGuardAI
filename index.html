@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhishGuardAI - Mobile Phishing Scanner</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: #0b1220;
+      color: #f1f5f9;
+      padding: 18px;
+      min-height: 100vh;
+    }
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      background: #131d33;
+      border: 1px solid #243454;
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+    }
+    .badge {
+      display: inline-block;
+      background: #1d4ed8;
+      color: #dbeafe;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    p.sub { margin: 0 0 18px; color: #94a3b8; font-size: 14px; line-height: 1.45; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: #cbd5e1; }
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      background: #0b1220;
+      color: #f8fafc;
+      padding: 12px;
+      font-size: 15px;
+      resize: vertical;
+      margin-bottom: 14px;
+    }
+    textarea:focus { outline: 2px solid #38bdf8; border-color: transparent; }
+    .btn-row { display: flex; gap: 10px; }
+    button {
+      flex: 1;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .scan-btn { background: #22c55e; color: #052e16; }
+    .clear-btn { background: #1e293b; color: #e2e8f0; flex: 0.4; }
+    .result {
+      margin-top: 18px;
+      padding: 15px;
+      border-radius: 14px;
+      display: none;
+      border: 1px solid transparent;
+    }
+    .safe { background: #052e16; border-color: #16a34a; color: #bbf7d0; display: block; }
+    .warn { background: #451a03; border-color: #d97706; color: #fde68a; display: block; }
+    .danger { background: #450a0a; border-color: #dc2626; color: #fecaca; display: block; }
+    .score { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+    ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+    .foot { margin-top: 18px; text-align: center; font-size: 12px; color: #64748b; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <span class="badge">Mobile Web Edition</span>
+    <h1>PhishGuardAI</h1>
+    <p class="sub">Suspicious link illana SMS/WhatsApp message paste panni risk check pannunga.</p>
+
+    <label for="inputBox">Link or Message</label>
+    <textarea id="inputBox" placeholder="Example: http://kyc-update-bank.xyz/login or 'Your account is suspended, click here to verify OTP'"></textarea>
+
+    <div class="btn-row">
+      <button class="scan-btn" onclick="scanInput()">Scan Now</button>
+      <button class="clear-btn" onclick="clearInput()">Clear</button>
+    </div>
+
+    <div id="resultBox" class="result"></div>
+    <div class="foot">PhishGuardAI • Quick Heuristic Security Check</div>
+  </div>
+
+  <script>
+    function scanInput() {
+      const text = document.getElementById("inputBox").value.trim();
+      const box = document.getElementById("resultBox");
+      if (!text) {
+        box.className = "result warn";
+        box.innerHTML = "<div class='score'>Input Empty</div><div>Konjam link illana message paste pannunga.</div>";
+        return;
+      }
+
+      let score = 0;
+      const reasons = [];
+      const lower = text.toLowerCase();
+
+      const urgentWords = ["urgent", "immediately", "suspended", "blocked", "verify", "kyc", "otp", "password", "pin", "prize", "lottery", "refund", "expiring", "last chance"];
+      const foundUrgent = urgentWords.filter(w => lower.includes(w));
+      if (foundUrgent.length > 0) {
+        score += Math.min(45, foundUrgent.length * 15);
+        reasons.push("Urgent / sensitive words irukku: " + foundUrgent.join(", "));
+      }
+
+      const urls = text.match(/https?:\/\/[^\s]+|www\.[^\s]+/gi) || [];
+      if (urls.length > 0) {
+        urls.forEach(u => {
+          const uLower = u.toLowerCase();
+          if (uLower.startsWith("http://")) {
+            score += 20;
+            reasons.push("Unencrypted HTTP link: " + u);
+          }
+          if (/https?:\/\/\d+\.\d+\.\d+\.\d+/.test(uLower)) {
+            score += 35;
+            reasons.push("IP address link use pannirukkaanga: " + u);
+          }
+          if (/\.(xyz|top|click|gq|tk|ml|cf|ga|zip|work)(\/|$)/.test(uLower)) {
+            score += 30;
+            reasons.push("High-risk domain extension theriyudhu: " + u);
+          }
+          if (u.length > 65 || (u.match(/-/g) || []).length >= 3) {
+            score += 15;
+            reasons.push("Long / hyphen-heavy suspicious URL structure.");
+          }
+        });
+      }
+
+      if (/(click here|tap here|login now|update now|claim now)/.test(lower)) {
+        score += 20;
+        reasons.push("Action push phrase ('click here / verify now') irukku.");
+      }
+
+      score = Math.min(100, score);
+
+      let levelClass = "safe";
+      let title = "Low Risk (" + score + "/100)";
+      let summary = "Obvious phishing red flags perusa theriyala. Aana source-ah verify pannikkonga.";
+
+      if (score >= 55) {
+        levelClass = "danger";
+        title = "High Phishing Risk (" + score + "/100)";
+        summary = "Idhu phishing / scam-ah irukka high chance irukku. Link click pannadhinga, OTP/password kodukkadhinga.";
+      } else if (score >= 25) {
+        levelClass = "warn";
+        title = "Medium / Suspicious (" + score + "/100)";
+        summary = "Konjam caution venum. Official app/website moolama mattum verify pannunga.";
+      }
+
+      const listHtml = reasons.length
+        ? "<ul>" + reasons.map(r => "<li>" + r + "</li>").join("") + "</ul>"
+        : "<ul><li>No common phishing patterns matched.</li></ul>";
+
+      box.className = "result " + levelClass;
+      box.innerHTML = "<div class='score'>" + title + "</div><div>" + summary + "</div>" + listHtml;
+    }
+
+    function clearInput() {
+      document.getElementById("inputBox").value = "";
+      const box = document.getElementById("resultBox");
+      box.className = "result";
+      box.innerHTML = "";
+    }
+  </script>
+</body>
+</html>
